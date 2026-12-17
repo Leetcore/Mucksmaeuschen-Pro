@@ -6,7 +6,7 @@
 
 MM.welten.daten('wald', {
   "name": "Wald",
-  "beschreibung": "Eichhörnchen, Igel, Hase, Vögel und Schmetterlinge",
+  "beschreibung": "Dynamische Waldtiere mit zufälligen Farben, Größen und Augen",
   "status": "spielbar",
   "vorschau": "vorschau.svg",
   "farben": {

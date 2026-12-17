@@ -353,6 +353,10 @@
   var teilchen = [];    // Blätter und Staub, die durch die Luft fliegen / flying leaves and dust
   var ausrufe = [];     // „!“ über erschrockenen Tieren / "!" over scared animals
   var noten = [];       // Musiknoten der Vögel / the birds' music notes
+  var dynamischeTiere = [];
+  var tierTimer = 0;
+  var warZuLaut = false;
+  var TIER_SPAWN_INTERVALL = 60;
 
   // ---------- Kleine Helfer / small helpers ----------
   function bodenY(env) { return Math.round(env.h * BODEN); }
@@ -448,6 +452,215 @@
     return false;
   }
 
+  // ---------- Dynamische Tiere / procedurally generated animals ----------
+  var TIER_FARBEN = ['#c8692c', '#d98b5f', '#7f9f58', '#d8b15a', '#8e6ab8', '#4b89a8'];
+  var TIER_TYPEN = ['eichhoernchen', 'igel', 'hase', 'vogel'];
+
+  function bilderFuerDynamischesTier(typ, farbe) {
+    if (typ === 'eichhoernchen') {
+      var umfaerben = { e: farbe, E: P.schattiere(farbe, 0.62), i: P.schattiere(farbe, 1.28) };
+      return {
+        typ: typ,
+        koerper: sprite(EICHHOERNCHEN_SITZT, umfaerben),
+        schwanz: sprite(EICHHOERNCHEN_SCHWANZ, umfaerben),
+        sprung: sprite(EICHHOERNCHEN_GESTRECKT, umfaerben),
+      };
+    }
+    if (typ === 'igel') {
+      return { typ: typ, koerper: sprite(IGEL_KOERPER.concat(IGEL_BEINE_1)) };
+    }
+    if (typ === 'hase') {
+      return { typ: typ, koerper: sprite(HASE, { g: farbe, G: P.schattiere(farbe, 0.7), j: P.schattiere(farbe, 1.28) }) };
+    }
+    return { typ: typ, koerper: sprite(VOGEL_SITZT, { d: farbe, D: P.schattiere(farbe, 0.62), r: TIER_FARBEN[Math.floor(rnd() * TIER_FARBEN.length)] }) };
+  }
+
+  function neuesDynamischesTier(env) {
+    var tier = {
+      typ: TIER_TYPEN[Math.floor(rnd() * TIER_TYPEN.length)],
+      x: zwischen(0.12 * env.w, 0.88 * env.w),
+      y: zwischen((BODEN + 0.08) * env.h, 0.94 * env.h),
+      zielX: 0, zielY: 0, richtung: rnd() < 0.5 ? -1 : 1,
+      farbe: TIER_FARBEN[Math.floor(rnd() * TIER_FARBEN.length)],
+      akzent: TIER_FARBEN[Math.floor(rnd() * TIER_FARBEN.length)],
+      groesse: zwischen(0.75, 1.3), augen: Math.floor(rnd() * 3),
+      phase: rnd() * Math.PI * 2, pause: zwischen(0, 1.2),
+      interaktion: 0, interaktionsTyp: '',
+      gruppe: dynamischeTiere.length && rnd() < 0.7
+        ? dynamischeTiere[Math.floor(rnd() * dynamischeTiere.length)].gruppe
+        : Math.floor(rnd() * 1000000),
+    };
+    tier.bilder = bilderFuerDynamischesTier(tier.typ, tier.farbe);
+    tier.zielX = tier.x;
+    tier.zielY = tier.y;
+    return tier;
+  }
+
+  function erzeugeDynamischesTier(env) {
+    var fensterBreite = env.w * (env.pixelGroesse || 4);
+    var maximaleTiere = Math.max(3, Math.min(20, Math.floor(fensterBreite / 200) * 3));
+    if (dynamischeTiere.length < maximaleTiere) dynamischeTiere.push(neuesDynamischesTier(env));
+  }
+
+  function warneVorLaermRueckzug() {
+    var anzahl = Math.min(10, dynamischeTiere.length);
+    dynamischeTiere.forEach(function (tier) {
+      tier.warnung = 0.45;
+      tier.flucht = 0;
+      tier.fluchtDauer = 0.8;
+      tier.wirdEntfernt = false;
+    });
+    for (var i = 0; i < anzahl; i++) {
+      var index = Math.floor(rnd() * dynamischeTiere.length);
+      while (dynamischeTiere[index].wirdEntfernt) index = Math.floor(rnd() * dynamischeTiere.length);
+      dynamischeTiere[index].wirdEntfernt = true;
+    }
+  }
+
+  function interagieren(a, b) {
+    var art = a.typ === b.typ ? 'freunde' : 'hallo';
+    a.interaktion = b.interaktion = 1.4;
+    a.interaktionsTyp = b.interaktionsTyp = art;
+  }
+
+  function bewegeDynamischeTiere(env) {
+    tierTimer += env.dt;
+    while (tierTimer >= TIER_SPAWN_INTERVALL) {
+      tierTimer -= TIER_SPAWN_INTERVALL;
+      if (env.stufe !== 3) erzeugeDynamischesTier(env);
+    }
+    if (env.stufe === 3 && !warZuLaut) {
+      warneVorLaermRueckzug();
+      warZuLaut = true;
+    } else if (env.stufe !== 3) {
+      warZuLaut = false;
+      dynamischeTiere.forEach(function (tier) {
+        tier.versteckt = false;
+        tier.warnung = 0;
+        tier.flucht = 0;
+        tier.wirdEntfernt = false;
+      });
+    }
+
+    dynamischeTiere = dynamischeTiere.filter(function (tier) {
+      if (tier.warnung > 0) {
+        tier.warnung = Math.max(0, tier.warnung - env.dt);
+        if (tier.warnung === 0) {
+          tier.flucht = tier.fluchtDauer;
+        }
+      }
+      if (tier.flucht > 0) {
+        tier.flucht = Math.max(0, tier.flucht - env.dt);
+        if (tier.flucht === 0) {
+          if (tier.wirdEntfernt) {
+            aufwirbeln(tier.x, tier.y, 3, F.blatt);
+            return false;
+          }
+          tier.versteckt = true;
+        }
+      }
+      if (tier.versteckt) return true;
+      tier.interaktion = Math.max(0, tier.interaktion - env.dt);
+      if (tier.pause > 0) tier.pause -= env.dt;
+      if (tier.warnung > 0 || tier.flucht > 0 || env.stufe >= 2 || tier.interaktion > 0 || tier.pause > 0) return true;
+      var tempo = tier.typ === 'vogel' ? 22 : 12;
+      tier.x = naeher(tier.x, tier.zielX, env.dt * tempo * T * tier.groesse);
+      tier.y = naeher(tier.y, tier.zielY, env.dt * tempo * 0.45 * T);
+      if (Math.abs(tier.zielX - tier.x) > 1) tier.richtung = tier.zielX > tier.x ? 1 : -1;
+      if (tier.x === tier.zielX && tier.y === tier.zielY) {
+        tier.pause = zwischen(0.8, 3);
+        var gruppenPartner = dynamischeTiere.filter(function (anderes) {
+          return anderes !== tier && anderes.gruppe === tier.gruppe;
+        });
+        if (gruppenPartner.length && rnd() < 0.65) {
+          var partner = gruppenPartner[Math.floor(rnd() * gruppenPartner.length)];
+          tier.zielX = Math.max(0.08 * env.w, Math.min(0.92 * env.w, partner.x + zwischen(-7, 7) * T));
+          tier.zielY = Math.max((BODEN + 0.06) * env.h, Math.min(0.96 * env.h, partner.y + zwischen(-4, 4) * T));
+        } else {
+          tier.zielX = zwischen(0.1 * env.w, 0.9 * env.w);
+          tier.zielY = zwischen((BODEN + 0.08) * env.h, 0.94 * env.h);
+        }
+      }
+      return true;
+    });
+
+    for (var i = 0; i < dynamischeTiere.length; i++) {
+      for (var j = i + 1; j < dynamischeTiere.length; j++) {
+        var a = dynamischeTiere[i], b = dynamischeTiere[j];
+        if (a.interaktion <= 0 && b.interaktion <= 0 && Math.hypot(a.x - b.x, a.y - b.y) < 28 * T) interagieren(a, b);
+      }
+    }
+  }
+
+  function maleDynamischesTier(ctx, tier, env) {
+    if (tier.versteckt || (env.stufe === 3 && !(tier.warnung > 0 || tier.flucht > 0))) return;
+    var fluchtFortschritt = tier.flucht > 0 ? 1 - tier.flucht / tier.fluchtDauer : 0;
+    var s = T * tier.groesse * (1 - 0.72 * fluchtFortschritt);
+    var wackeln = env.stufe === 2 ? zittern(env) : 0;
+    var huepfer = tier.typ === 'vogel'
+      ? Math.sin(env.t * 8 + tier.phase) * 1.5 * s
+      : tier.pause <= 0 ? Math.abs(Math.sin(env.t * 8 + tier.phase)) * 2 * s : 0;
+    ctx.save();
+    var horizont = env.h * BODEN;
+    var fluchtSprung = Math.sin(fluchtFortschritt * Math.PI) * T * 12;
+    var fluchtY = (tier.y - horizont) * fluchtFortschritt;
+    ctx.globalAlpha = 1 - fluchtFortschritt;
+    ctx.translate(Math.round(tier.x + wackeln), Math.round(tier.y - fluchtY - fluchtSprung - huepfer));
+    ctx.scale(tier.richtung < 0 ? -s : s, s);
+    var tierBilder = tier.bilder;
+    if (tier.typ === 'eichhoernchen') {
+      if (tier.pause <= 0) {
+        var sprung = tierBilder.sprung;
+        ctx.drawImage(sprung, -Math.floor(sprung.width / 2), -sprung.height);
+        ctx.restore();
+        zeichneTierWarnung(ctx, tier, s);
+        return;
+      }
+      var links = -Math.floor(tierBilder.koerper.width / 2);
+      ctx.translate(links, -tierBilder.koerper.height);
+      ctx.save();
+      // Gleicher Ansatzpunkt wie in der ursprünglichen Eichhörnchen-Animation:
+      // Schwanzwurzel sitzt an der Hüfte statt oberhalb des Körpers.
+      ctx.translate(3, 11);
+      ctx.rotate(Math.sin(env.t * 2 + tier.phase) * 0.1);
+      ctx.drawImage(tierBilder.schwanz, -7, -12);
+      ctx.restore();
+      ctx.drawImage(tierBilder.koerper, 0, 0);
+    } else {
+      var bild = tierBilder.koerper;
+      ctx.translate(-Math.floor(bild.width / 2), -bild.height);
+      ctx.drawImage(bild, 0, 0);
+    }
+    ctx.restore();
+    if (tier.warnung > 0) {
+      zeichneTierWarnung(ctx, tier, s);
+      return;
+    }
+    if (tier.interaktion > 0) {
+      // Kompaktes Herz statt loser „Augen und Mund“-Pixel; Abstand zum Kopf skaliert mit Tierart.
+      var kopfHoehe = tier.typ === 'hase' ? 16 : tier.typ === 'eichhoernchen' ? 12 : tier.typ === 'igel' ? 7 : 7;
+      var px = tier.x - 2.5 * s, py = tier.y - (kopfHoehe + 5) * s;
+      var herz = ['.#.#.', '#####', '.###.', '..#..'];
+      ctx.fillStyle = tier.interaktionsTyp === 'freunde' ? '#ff8fb8' : '#fff3f6';
+      herz.forEach(function (zeile, y) {
+        for (var x = 0; x < zeile.length; x++) {
+          if (zeile[x] === '#') ctx.fillRect(Math.round(px + x * s), Math.round(py + y * s), Math.max(1, Math.ceil(s)), Math.max(1, Math.ceil(s)));
+        }
+      });
+    }
+  }
+
+  function zeichneTierWarnung(ctx, tier, groesse) {
+    if (tier.warnung <= 0) return;
+    var kopfHoehe = tier.typ === 'hase' ? 16 : tier.typ === 'eichhoernchen' ? 12 : 7;
+    var sprung = Math.round(Math.abs(Math.sin(tier.warnung * 12)) * T * 2);
+    maleTier(ctx, bilder.ausruf, tier.x, tier.y - (kopfHoehe + 2) * groesse - sprung);
+  }
+
+  function zeichneDynamischeTiere(ctx, env) {
+    dynamischeTiere.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (tier) { maleDynamischesTier(ctx, tier, env); });
+  }
+
   // ---------- Aufbau / setup ----------
   function aufbauen(env) {
     var w = env.w, h = env.h;
@@ -456,6 +669,9 @@
     F = env.welt.farben;
     rnd = P.zufall(20261108);
     ruhigSeit = 0;
+    tierTimer = 0;
+    warZuLaut = false;
+    dynamischeTiere = [];
     teilchen = [];
     ausrufe = [];
     noten = [];
@@ -534,6 +750,7 @@
       neuerVogel(1, stumpf.x, stumpf.y - bilder.stumpf.height * T),
     ];
     falter = [neuerFalter(0, env), neuerFalter(1, env)];
+    erzeugeDynamischesTier(env);
   }
 
   // ---------- Himmel, Hintergrund, Wiese / sky, background, meadow ----------
@@ -1083,25 +1300,15 @@
       if (env.stufe === 3) ruhigSeit = 0;
       else ruhigSeit += env.dt;
 
-      bewegeHoernchen(hoernchen, env);
-      bewegeIgel(igel, env);
-      bewegeHase(hase, env);
-      voegel.forEach(function (v) { bewegeVogel(v, env); });
-      falter.forEach(function (f) { bewegeFalter(f, env); });
+      bewegeDynamischeTiere(env);
 
       // Von hinten nach vorne malen / paint from back to front
       hintergrund(ctx, env);
       baeume.forEach(function (b) { zeichneStamm(ctx, b); });
-      if (hoernchen.modus !== 'boden' && hoernchen.modus !== 'zumBaum') zeichneHoernchen(ctx, hoernchen, env);
       baeume.forEach(function (b) { zeichneKrone(ctx, b); });
-      zeichneSchwanzImBaum(ctx, hoernchen, env);
       buesche.forEach(function (b) { laub(ctx, b); });
       zeichneDeko(ctx, env);
-      zeichneIgel(ctx, igel, env);
-      zeichneHase(ctx, hase, env);
-      if (hoernchen.modus === 'boden' || hoernchen.modus === 'zumBaum') zeichneHoernchen(ctx, hoernchen, env);
-      falter.forEach(function (f) { zeichneFalter(ctx, f, env); });
-      voegel.forEach(function (v) { zeichneVogel(ctx, v, env); });
+      zeichneDynamischeTiere(ctx, env);
       zeichneNoten(ctx, env);
       zeichneTeilchen(ctx, env);
       zeichneAusrufe(ctx, env);

@@ -1,22 +1,16 @@
 # Welt: Wald
 
-Ein Pixel-Wald mit zwei großen Bäumen, Baumstumpf, vielen Blumen (Tulpen, Gänseblümchen …), vielen Pilzen (Fliegenpilze, Steinpilze) und Bewohnern,
-die auf die Lautstärke reagieren.
+Ein Pixel-Wald mit zwei großen Bäumen, Baumstumpf, vielen Blumen (Tulpen, Gänseblümchen …), vielen Pilzen (Fliegenpilze, Steinpilze) und einer dynamischen Tierpopulation,
+die aufeinander und auf die Lautstärke reagiert.
 A pixel forest with two big trees, a stump, flowers, toadstools and residents that react to the noise level.
 
 Status: **spielbar**
 
-## Wer wohnt hier? / Who lives here?
+## Verhalten
 
-| Stufe | Eichhörnchen | Igel | Hase | Vögel | Schmetterlinge | Blumen |
-|---|---|---|---|---|---|---|
-| 0 still | springt in Bögen herum, knabbert eine Nuss, wippt und zuckt mit dem Schwanz | schnüffelt herum | hoppelt herum, wackelt mit der Nase | singen (Noten fliegen) | flattern herum | öffnen sich nach und nach |
-| 1 leise | sitzt still, schaut sich um | bleibt stehen | sitzt still | sitzen still | ruhen sich auf den Blumen aus | zu |
-| 2 etwas laut | zittert, schaut sich hektisch um | zittert | zittert, schaut sich hektisch um | zittern, gucken hektisch | ruhen sich auf den Blumen aus | zu |
-| 3 zu laut | klettert ruckartig auf den Baum, Schwanz hängt raus, Augen gucken aus dem Laub | rollt sich zur Stachelkugel | hoppelt weg ins Gebüsch | fliegen weg | fliegen weg | zu |
-
-Verstecken tun sich alle erst bei „Zu laut!“. Wird es wieder ruhig, kommen sie nach und nach zurück.
-Wer sich erschreckt, bekommt ein „!“.
+Bei Stille laufen die Tiere umher und begegnen sich. Bei etwas Lärm zittern sie,
+bei „Zu laut!“ zieht sich der Wald zurück. Wird es wieder ruhig, erscheinen die
+übrig gebliebenen Tiere wieder.
 
 Ausprobieren: „Ohne Mikrofon“ starten und mit den Tasten **1–4** die Stufe wechseln.
 
@@ -28,6 +22,16 @@ Ausprobieren: „Ohne Mikrofon“ starten und mit den Tasten **1–4** die Stufe
 | `szene.js` | Zeichnung und Verhalten aller Bewohner |
 | `vorschau.svg` | Bild für die Auswahl im Startbildschirm |
 | `assets/` | (noch leer) |
+
+## Dynamische Tiere
+
+Die Szene startet mit genau einem zufällig erzeugten Tier. Danach kommt bei ruhigem
+Betrieb jede Minute ein weiteres Tier hinzu. Die Kapazität richtet sich nach der
+Fensterbreite: drei Tiere pro 200 Pixel, maximal 20 Tiere.
+Typ, Größe, Farben und Augen werden für jedes Tier neu gewürfelt. Tiere bewegen sich
+zufällig, begrüßen sich bei Nähe und zeigen dabei ein kleines Herz.
+Bei „Zu laut!“ kündigt eine Warnanimation den Rückzug an. Danach verschwinden höchstens
+10 Tiere aus der Population; die übrigen kommen nach dem Lärm wieder sichtbar zum Vorschein.
 
 ## Selbst ändern / Make changes
 

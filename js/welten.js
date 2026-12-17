@@ -193,6 +193,7 @@ window.MM = window.MM || {};
     aktiv.ctx.imageSmoothingEnabled = false;
     aktiv.env.w = w;
     aktiv.env.h = h;
+    aktiv.env.pixelGroesse = px;
     if (aktiv.szene && aktiv.szene.resize) aktiv.szene.resize(aktiv.env);
   }
 
