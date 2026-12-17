@@ -8,6 +8,9 @@ gespeichert oder übertragen.
 > Entstanden am Wochenende des **[Saar Hackathon 2026](https://www.what-the-hack.saarland/)**
 > (7./8. November 2026, Saarbrücken).
 
+## Fork mit dynamisch erstellen Tieren
+Es erscheinen immer mehr Tiere, wenn es leise ist und die Tiere sind alle dynamisch generiert, haben unterschiedliche Farben und Größen.
+
 ## Starten – ohne Server
 
 1. Repository herunterladen (oder klonen).
